@@ -1,156 +1,98 @@
-<!doctype html>
-<html lang="it">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer">
-<title>Giulietta Security · Controllo remoto</title>
-<style>
-:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color-scheme:dark;background:#0c121d;color:#eaf2fa}
-*{box-sizing:border-box}body{margin:0}main{max-width:780px;margin:auto;padding:22px 16px 50px}
-h1{font-size:1.7rem;margin:5px 0 18px}h2{font-size:1.15rem;margin:0 0 12px}
-.card{background:#192536;border:1px solid #33445b;border-radius:14px;padding:17px;margin:13px 0}
-.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-small,.muted{color:#b6c6d8}p{line-height:1.5}input,button{font:inherit;border-radius:8px;padding:11px 12px}
-input{display:block;width:100%;background:#0f1928;border:1px solid #57718c;color:#fff;margin:7px 0 14px}
-label{display:block;margin-top:7px;font-size:.92rem}button{background:#25415c;color:#fff;border:1px solid #597998;cursor:pointer;margin:4px 4px 4px 0}
-button:hover:not(:disabled){background:#346184}button:disabled{cursor:wait;opacity:.45}.danger{border-color:#b45b5b;background:#502830}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pill{padding:8px;border-radius:9px;background:#101c2b}
-strong{font-weight:700}.ok{color:#8de2aa}.warn{color:#ffd387}.bad{color:#ff9e9e}
-#map{height:310px;position:relative;overflow:hidden;border-radius:10px;background-color:#17283a;background-image:linear-gradient(90deg,#2c4256 1px,transparent 1px),linear-gradient(#2c4256 1px,transparent 1px);background-size:64px 64px}
-#tiles{position:absolute;inset:0}#tiles img{position:absolute;width:256px;height:256px;max-width:none}
-#marker{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:50%;background:#e9484f;border:3px solid white;box-shadow:0 0 0 7px #e9484f48;z-index:3;display:none}
-#mapinfo{position:absolute;top:8px;left:8px;right:8px;padding:7px 10px;border-radius:7px;text-align:center;background:#0e1928df;z-index:4;font-size:.82rem}
-#attrib{position:absolute;bottom:3px;right:4px;background:#0e1928cc;z-index:4;padding:2px 4px;font-size:.68rem}
-#msg{min-height:24px;overflow-wrap:anywhere}.hide{display:none!important}
-@media(min-width:600px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-</style>
-</head>
-<body><main>
-<div class="top"><div><small>ALFA ROMEO · CONNESSIONE INTERNET</small><h1>Giulietta Security</h1></div><button id="logout" class="hide">Esci</button></div>
-<section class="card" id="signin">
-  <h2>Accesso proprietario</h2>
-  <p class="muted">Accedi con l'account autorizzato Firebase. Non inserire qui PIN locale, TRACK_AUTH o credenziali della SIM.</p>
-  <form id="loginform"><label>Email<input id="email" type="email" required autocomplete="username"></label>
-  <label>Password<input id="password" type="password" required autocomplete="current-password"></label>
-  <button type="submit">Accedi</button></form><p id="loginmsg"></p>
-</section>
-<section id="dashboard" class="hide">
-  <div class="card"><h2>Stato antifurto</h2>
-    <div class="grid"><div class="pill">Antifurto<br><strong id="armed">In attesa</strong></div>
-    <div class="pill">Tracking<br><strong id="tracking">In attesa</strong></div>
-    <div class="pill">Allarme<br><strong id="alarm">In attesa</strong></div>
-    <div class="pill">Telefonate<br><strong id="calls">In attesa</strong></div>
-    <div class="pill">Ultimo contatto<br><strong id="contact">In attesa</strong></div>
-    <div class="pill">Comando remoto<br><strong id="command">Nessuno</strong></div></div>
-    <p class="muted">Il comando è confermato soltanto quando arriva la risposta dell'ESP32. A riposo il dispositivo verifica i comandi circa ogni 60 secondi.</p>
-  </div>
-  <div class="card"><h2>Comandi via Internet</h2>
-    <button data-action="ARM">Arma</button><button data-action="DISARM" class="danger">Disarma</button>
-    <button data-action="TRACK_ON">Tracking ON</button><button data-action="TRACK_OFF">Tracking OFF</button>
-    <button data-action="STOP_CALL">Ferma chiamate</button>
-    <p id="msg" role="status" aria-live="polite"></p>
-    <small class="warn">Prototipo di banco: nessuna uscita collegata alla pompa, nessun comando CAN. Tracking automatico soltanto in allarme; altrimenti soltanto a richiesta.</small>
-  </div>
-  <div class="card"><h2>Ultima posizione trasmessa</h2><div id="map"><div id="tiles"></div><div id="marker"></div>
-    <div id="mapinfo">In attesa di coordinate GPS pubblicate...</div><span id="attrib">&copy; OpenStreetMap contributors</span></div>
-    <p id="coords" class="muted">Nessuna posizione disponibile.</p>
-    <small>Quando il tracking è OFF, qui rimane visibile l'ultima posizione ricevuta, non una localizzazione in tempo reale. La cartografia usa OpenStreetMap.</small>
-  </div>
-</section>
-</main>
-<script type="module">
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
-// Copiare SOLTANTO i dati PUBBLICI di "Impostazioni progetto > Le tue app > Configurazione SDK".
-// apiKey e appId Firebase web NON sono TRACK_AUTH, COMMAND_PIN o segreti modem.
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Giulietta Security</title><style>
+:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#0b0e13;color:#e8edf4;--panel:#151a22;--line:#303744;--red:#e7474f;--green:#73e0aa}*{box-sizing:border-box}body{margin:0}main{max-width:980px;margin:auto;padding:20px 16px 48px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}h1{font-size:clamp(23px,5vw,36px);letter-spacing:-.04em;margin:4px 0}h2{font-size:16px;margin:0 0 15px}p{line-height:1.55}small,.muted{color:#aab5c5}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:12px 0}.overview{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hero{background:#10141b;border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}.hero strong{display:block;font-size:clamp(20px,4vw,36px);margin-top:7px;overflow-wrap:anywhere}.speed{font-variant-numeric:tabular-nums}.speed strong{font-size:clamp(34px,7vw,58px);letter-spacing:-.05em;line-height:1}.speed small{display:block;margin-top:8px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.cell{background:#10141b;border-radius:10px;padding:12px;min-width:0}.cell span{display:block;font-size:.81rem;color:#aab5c5}.cell strong{display:block;overflow-wrap:anywhere;margin-top:5px;font-size:.95rem}.ok{color:var(--green)}.bad{color:#ff858a}.warn{color:#ffcb77}.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}button,input{font:inherit;border:1px solid #46515f;border-radius:10px;padding:12px;background:#1f2936;color:inherit}button{cursor:pointer;min-height:44px;font-weight:650}button:hover:not(:disabled){filter:brightness(1.2)}button:disabled{opacity:.5;cursor:default}.primary{background:#225840;border-color:#408262}.danger{background:#742c35;border-color:#b44c56}.wide{grid-column:1/-1}input{width:100%;margin:7px 0 12px;background:#0e1219}#msg{min-height:23px;margin-bottom:0;overflow-wrap:anywhere}.hide{display:none!important}.warning{font-size:.84rem;color:#ffc989;margin:12px 0 0}.coords{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#map{height:350px;position:relative;overflow:hidden;border-radius:12px;background:#202936;touch-action:pan-y}#tiles{position:absolute;inset:0}#tiles img{position:absolute;width:256px;height:256px;max-width:none}#marker{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;background:#df4148;border:3px solid white;box-shadow:0 0 0 8px #df414850;display:none}#zoom{position:absolute;top:10px;right:10px;display:grid;gap:5px}#zoom button{background:#111720ee;width:45px;padding:6px;font-size:24px}#zoomLevel{background:#111720ee;border-radius:7px;text-align:center;padding:5px;font-size:12px}#mapinfo{position:absolute;bottom:25px;left:8px;background:#111720df;border-radius:6px;padding:7px;font-size:12px}#attrib{position:absolute;bottom:2px;right:3px;background:#111720d9;padding:2px 4px;font-size:10px;color:white}a{color:#b4d7ff}@media(min-width:660px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.actions{grid-template-columns:repeat(4,minmax(0,1fr))}.wide{grid-column:auto}.overview{grid-template-columns:1.5fr 1fr}#map{height:420px}} 
+</style></head><body><main><header><div><small>Internet</small><h1>Giulietta Security</h1></div><button id="logout" class="hide">Esci</button></header><section class="panel" id="signin"><h2>Accesso proprietario</h2><form id="loginform"><label>Email<input id="email" type="email" required autocomplete="username"></label><label>Password<input id="password" type="password" required autocomplete="current-password"></label><button type="submit">Accedi</button></form><p id="loginmsg"></p></section><div id="dashboard" class="hide"><section class="panel"><div class="overview"><div class="hero"><small>ANTIFURTO</small><strong id="armed">—</strong><small id="stateNote">In attesa di dati</small></div><div class="hero speed"><small>VELOCITÀ GPS</small><strong id="speed">—</strong><small id="speedNote">km/h · in attesa</small></div></div></section>
+<section class="panel"><h2>Controllo</h2><div class="actions"><button data-action="ARM">Arma</button><button data-action="DISARM" class="primary">Disarma</button><button data-action="TRACK_ON">Tracking ON</button><button data-action="TRACK_OFF">Tracking OFF</button><button data-action="STOP_CALL" class="wide">Ferma chiamate</button></div><p id="msg" role="status" aria-live="polite"></p><small id="command"></small><p class="warning">RC1 · Relè automatici in simulazione da banco, contatti di potenza scollegati.</p></section>
+<section class="panel"><h2>Stato veicolo</h2><div class="grid"><div class="cell"><span>Tracking</span><strong id="tracking">—</strong></div><div class="cell"><span>Allarme</span><strong id="alarm">—</strong></div><div class="cell"><span>KEY ON</span><strong id="key">—</strong></div><div class="cell"><span>Plafoniera / porta</span><strong id="door">—</strong></div><div class="cell"><span>Inserimento automatico</span><strong id="timer">—</strong></div><div class="cell"><span>Modem SIM7600</span><strong id="modem">—</strong></div><div class="cell"><span>Sleep automatico</span><strong id="sleep">—</strong></div><div class="cell"><span>Chiamate</span><strong id="calls">—</strong></div><div class="cell"><span>Richiesta blocco pompa</span><strong id="pump">—</strong></div><div class="cell"><span>R1 · banco</span><strong id="relay1">—</strong></div><div class="cell"><span>R2 · banco</span><strong id="relay2">—</strong></div><div class="cell"><span>GPS</span><strong id="fix">—</strong></div><div class="cell"><span>Ultimo contatto</span><strong id="contact">—</strong></div><div class="cell"><span>Causa allarme</span><strong id="reason">—</strong></div><div class="cell"><span>Ultimo evento</span><strong id="event">—</strong></div></div></section>
+<section class="panel"><h2>Posizione GPS</h2><div id="map"><div id="tiles"></div><div id="marker"></div><div id="zoom"><button id="plus" aria-label="Aumenta zoom">+</button><button id="minus" aria-label="Diminuisci zoom">−</button><span id="zoomLevel">15</span></div><span id="mapinfo">In attesa di GPS</span><a id="attrib" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div><section class="coords"><p id="coords">Nessuna posizione disponibile.</p><small id="gpsWhen"></small></section></section></div></main><script type="module">const $=id=>document.getElementById(id);
+const put=(id,t,c='')=>{let e=$(id);e.textContent=t;e.className=c};
+const flag=(v,y,n)=>v===true?y:v===false?n:'—';
+const stateFlag=(id,v,y,n)=>put(id,flag(v,y,n),v===true?'ok':'');
+const finite=v=>typeof v==='number'&&Number.isFinite(v);
+const gpsValid=p=>p&&finite(p.lat)&&finite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180;
+function render(s,p,now,cloud){
+ s=s||{};
+ const age=cloud&&finite(s.lastContactMs)?Math.max(0,now-s.lastContactMs):0;
+ const online=cloud?finite(s.lastContactMs)&&age<180000:!!s.modem||typeof s.armed==='boolean';
+ const fresh=gpsValid(p)&&finite(p.ts)&&s.tracking===true&&(s.fix===true||(cloud&&s.fix===undefined))&&online&&(!cloud||Math.abs(now-p.ts*1000)<30000);
+ put('armed',flag(s.armed,'ARMATO','DISARMATO'),s.armed===true?'bad':s.armed===false?'ok':'');
+ put('stateNote',online?(cloud?'Ultimo stato ricevuto':'Collegato via Wi-Fi'):'Stato non aggiornato');
+ const speed=fresh&&finite(p.speed)&&p.speed>=0?p.speed:null;
+ put('speed',speed===null?'—':speed.toFixed(1));put('speedNote',speed!==null?'km/h · GPS':s.tracking===false?'km/h · tracking OFF':'km/h · in attesa di fix recente');
+ stateFlag('tracking',s.tracking,'ON','OFF');put('alarm',flag(s.alarm,'ATTIVO','NO'),s.alarm?'bad':'');
+ put('key',s.inputsEnabled===false?'Disabilitato':flag(s.keyOn,'ON','OFF'));
+ put('door',s.inputsEnabled===false?'Disabilitato':flag(s.doorOpen,'ATTIVA','INATTIVA'));
+ const t=finite(s.autoArmRemainingSec)?Math.max(0,s.autoArmRemainingSec-(cloud?Math.floor(age/1000):0)):null;
+ put('timer',s.autoArmEnabled===false?'Disabilitato':s.autoArmPending===true?(t===null?'In attesa':t===0?(s.autoArmWaitDoor?'Attende plafoniera OFF':'In attesa di conferma'):'Tra '+t+' s'+(s.autoArmWaitDoor?' · luce ON':'')):s.autoArmPending===false?'Non in attesa':'—');
+ stateFlag('modem',s.modem,'Pronto','Non pronto');
+ put('sleep',s.sleepFallback?'Fallback sveglio':s.sleepEnabled===true?(cloud?'Abilitato (DTR campionato)':s.dtrHigh?'DTR HIGH · sleep consentito':'Abilitato · sveglio'):s.sleepEnabled===false?'Disabilitato':'—');
+ put('calls',s.callActive?'IN CORSO':s.callPending?'IN ATTESA':s.callActive===false&&s.callPending===false?'FERME':'—');
+ put('pump',flag(s.pumpInhibitRequested,'SÌ · logica','NO'));
+ put('relay1',s.relayBenchEnabled===false?'Disabilitato':flag(s.relay1,'ON','OFF'));put('relay2',s.relayBenchEnabled===false?'Disabilitato':flag(s.relay2,'ON','OFF'));
+ put('fix',fresh?'Fix recente':s.tracking===false?'Tracking OFF':gpsValid(p)?'Ultimo fix / non recente':'In attesa');
+ put('contact',cloud?(finite(s.lastContactMs)?(online?'Ricevuto ':'Non recente · ')+Math.floor(age/1000)+' s fa':'—'):(online?'Ora · Wi-Fi':'Non disponibile'),online?'ok':'warn');
+ put('reason',s.alarmReason||'—');put('event',s.lastEvent||'—');
+ put('coords',gpsValid(p)?p.lat.toFixed(6)+' , '+p.lon.toFixed(6):'Nessuna posizione disponibile.');
+ put('gpsWhen',gpsValid(p)&&finite(p.ts)?(fresh?'Fix recente: ':'Ultima posizione: ')+new Date(p.ts*1000).toLocaleString('it-IT'):'');
+ return fresh;
+}
+function buttons(disabled){document.querySelectorAll('[data-action]').forEach(b=>b.disabled=disabled)}
+let z=15,lastMap=null,lastFresh=false;const tileImages=new Map();
+function mapGps(p,fresh){
+ lastMap=p;lastFresh=fresh;$('zoomLevel').textContent=z;$('plus').disabled=z>=19;$('minus').disabled=z<=3;
+ if(!gpsValid(p)||Math.abs(p.lat)>85.0511){$('marker').style.display='none';$('mapinfo').textContent='Nessuna posizione cartografabile';for(const img of tileImages.values())img.remove();tileImages.clear();return}
+ $('marker').style.display='block';$('mapinfo').textContent=fresh?'Fix GPS recente':'Ultima posizione';
+ const N=2**z,size=256,phi=p.lat*Math.PI/180,cx=(p.lon+180)/360*N*size,cy=(1-Math.log(Math.tan(phi)+1/Math.cos(phi))/Math.PI)/2*N*size;
+ const w=$('map').clientWidth,h=$('map').clientHeight;if(!w||!h)return;
+ const visible=new Set();
+ for(let y=Math.floor((cy-h/2)/size);y<=Math.floor((cy+h/2)/size);y++)for(let x=Math.floor((cx-w/2)/size);x<=Math.floor((cx+w/2)/size);x++){
+  if(y<0||y>=N)continue;const tx=((x%N)+N)%N,k=z+'/'+x+'/'+y;visible.add(k);
+  let img=tileImages.get(k);if(!img){img=document.createElement('img');img.alt='';img.src='https://tile.openstreetmap.org/'+z+'/'+tx+'/'+y+'.png';$('tiles').appendChild(img);tileImages.set(k,img)}
+  img.style.left=(x*size-cx+w/2)+'px';img.style.top=(y*size-cy+h/2)+'px';
+ }
+ for(const [k,img] of tileImages)if(!visible.has(k)){img.remove();tileImages.delete(k)}
+}
+function zoom(d){z=Math.max(3,Math.min(19,z+d));mapGps(lastMap,lastFresh)}
+$('plus').onclick=()=>zoom(1);$('minus').onclick=()=>zoom(-1);
+$('map').addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1:-1)},{passive:false});
+window.addEventListener('resize',()=>mapGps(lastMap,lastFresh));
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 const firebaseConfig={
   apiKey:'AIzaSyBMOjoYPuHQVX3JjRywVDyp1wOpmbHpPV8',
   authDomain:'giuliettaantifurto.firebaseapp.com',
   projectId:'giuliettaantifurto',
   appId:'1:800289759238:web:5e975dac11b7a34a542387'
 };
-const API='https://europe-west1-giuliettaantifurto.cloudfunctions.net/';
-const DEVICE='Giulietta_Antifurto';
-const $=id=>document.getElementById(id);
-const app=initializeApp(firebaseConfig),auth=getAuth(app);
-let busy=false, pendingId=null,refreshTimer=null;
-const tileImages=new Map(),z=15,size=256,N=2**z;
-function mapGps(p){
-  const lat=Number(p?.lat),lon=Number(p?.lon),ts=Number(p?.ts);
-  if(!p||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>85||Math.abs(lon)>180){
-    $('mapinfo').textContent='Nessuna posizione GPS trasmessa';$('marker').style.display='none';return;
-  }
-  let when=Number.isFinite(ts)?new Date(ts*1000):null;
-  $('coords').textContent='Ultima posizione: '+lat.toFixed(6)+', '+lon.toFixed(6)+(when?' · '+when.toLocaleString('it-IT'):'');
-  $('mapinfo').textContent='Ultima posizione ricevuta'+(when?' · '+when.toLocaleString('it-IT'):'');
-  $('marker').style.display='block';
-  const phi=lat*Math.PI/180,cx=(lon+180)/360*N*size,cy=(1-Math.log(Math.tan(phi)+1/Math.cos(phi))/Math.PI)/2*N*size;
-  const root=$('map'),tiles=$('tiles'),w=root.clientWidth,h=root.clientHeight;
-  if(!w||!h)return;
-  const left=Math.floor((cx-w/2)/size),right=Math.floor((cx+w/2)/size),top=Math.floor((cy-h/2)/size),bottom=Math.floor((cy+h/2)/size);
-  const visible=new Set();
-  for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
-    if(y<0||y>=N)continue;
-    const tx=((x%N)+N)%N,k=`${z}/${tx}/${y}`;visible.add(k);
-    let img=tileImages.get(k);if(!img){img=document.createElement('img');img.alt='';img.referrerPolicy='strict-origin-when-cross-origin';img.src='https://tile.openstreetmap.org/'+k+'.png';tiles.appendChild(img);tileImages.set(k,img)}
-    img.style.left=(x*size-cx+w/2)+'px';img.style.top=(y*size-cy+h/2)+'px';
-  }
-  for(const [k,img] of tileImages){if(!visible.has(k)){img.remove();tileImages.delete(k)}}
-}
+const API='https://europe-west1-giuliettaantifurto.cloudfunctions.net/',DEVICE='Giulietta_Antifurto';
+const auth=getAuth(initializeApp(firebaseConfig));
+let refreshing=false,busy=false,pending=false,pendingId=null,interval=null;
 async function request(path,method='GET',body){
-  const u=auth.currentUser;if(!u)throw Error('Non autenticato');
-  const token=await u.getIdToken();
-  const response=await fetch(API+path,{method,headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
-    body:body?JSON.stringify(body):undefined,cache:'no-store'});
-  if(!response.ok)throw Error('HTTP '+response.status+' · '+(await response.text()).slice(0,140));
-  return response.json();
+ const u=auth.currentUser;if(!u)throw Error('Accesso richiesto');
+ const token=await u.getIdToken();
+ const r=await fetch(API+path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+ if(!r.ok)throw Error('HTTP '+r.status+' · '+(await r.text()).slice(0,100));return r.json();
 }
-function label(id,text){$(id).textContent=text}
 async function refresh(){
-  if(!auth.currentUser)return;
-  try{
-    const data=await request('remoteStatus');
-    const s=data.status,c=data.command;
-    if(s){
-      label('armed',s.armed?'ARMATO':'DISARMATO');label('tracking',s.tracking?'ON':'OFF');
-      label('alarm',s.alarm?'ATTIVO':'NO');label('calls',s.callActive?'IN CORSO':s.callPending?'IN ATTESA':'FERME');
-      const age=Date.now()-Number(s.lastContactMs||0);
-      label('contact',age>=0&&age<180000?'ONLINE ('+Math.floor(age/1000)+' s)':'OFFLINE / non recente');
-    }else{for(const id of ['armed','tracking','alarm','calls','contact'])label(id,'Non disponibile')}
-    if(c){
-      const names={pending:'IN ATTESA',acked:'ESEGUITO',rejected:'RIFIUTATO',expired:'SCADUTO'};
-      label('command',(c.action||'')+' · '+(names[c.status]||c.status));
-      if(pendingId===c.id && c.status!=='pending'){
-        $('msg').textContent=c.status==='acked'?'Comando eseguito e confermato dall’ESP32.':'Comando '+(names[c.status]||c.status).toLowerCase()+'.';
-        pendingId=null;
-      }
-    }else label('command','Nessuno');
-    mapGps(data.gps);
-  }catch(e){$('msg').textContent='Impossibile leggere lo stato remoto: '+e.message;label('contact','NON DISPONIBILE')}
+ if(refreshing||!auth.currentUser)return;refreshing=true;
+ try{
+  const d=await request('remoteStatus');if(!auth.currentUser)return;
+  const s=d.status||{},g=d.gps,p=gpsValid(s)&&(!gpsValid(g)||s.ts>=g.ts)?s:g;
+  mapGps(p,render(s,p,d.serverNowMs||Date.now(),true));
+  const c=d.command;pending=c?.status==='pending';
+  const names={pending:'In attesa ESP32',acked:'Eseguito',rejected:'Rifiutato',expired:'Scaduto'};
+  put('command',c?c.action+' · '+(names[c.status]||c.status):'Nessun comando');
+  if(c&&c.id===pendingId&&!pending){put('msg',names[c.status]||c.status,c.status==='acked'?'ok':'warn');pendingId=null}
+  buttons(busy||pending);
+ }catch(e){put('contact','Connessione non disponibile','warn');put('stateNote','Ultimo stato non aggiornato');put('speed','—');put('speedNote','km/h · non aggiornato');put('msg','Stato remoto: '+e.message,'warn')}
+ finally{refreshing=false}
 }
-async function sendCommand(action){
-  if(busy)return;
-  busy=true;document.querySelectorAll('[data-action]').forEach(b=>b.disabled=true);
-  $('msg').textContent='Invio comando '+action+'...';
-  try{
-    const r=await request('remoteCommand','POST',{device:DEVICE,action});
-    pendingId=r.id;
-    $('msg').textContent='Comando '+action+' accettato da Firebase. In attesa della conferma ESP32 (fino a 60 s circa).';
-    await refresh();
-  }catch(e){$('msg').textContent='Comando non inviato: '+e.message}
-  finally{busy=false;document.querySelectorAll('[data-action]').forEach(b=>b.disabled=false)}
+async function send(action){if(busy||pending)return;busy=true;buttons(true);put('msg','Invio…');
+ try{const r=await request('remoteCommand','POST',{device:DEVICE,action});pendingId=r.id;pending=true;put('msg','Ricevuto da Firebase; attendo conferma dell’ESP32.');await refresh()}
+ catch(e){put('msg','Comando non inviato: '+e.message,'warn')}
+ finally{busy=false;buttons(pending)}
 }
-$('loginform').addEventListener('submit',async e=>{
-  e.preventDefault();$('loginmsg').textContent='Accesso in corso...';
-  try{await signInWithEmailAndPassword(auth,$('email').value,$('password').value);$('password').value='';$('loginmsg').textContent=''}
-  catch(err){$('loginmsg').textContent='Accesso non riuscito. Controlla credenziali o configurazione Firebase.';}
-});
-$('logout').addEventListener('click',()=>signOut(auth));
-document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>sendCommand(b.dataset.action)));
-onAuthStateChanged(auth,u=>{
-  $('signin').classList.toggle('hide',!!u);$('dashboard').classList.toggle('hide',!u);$('logout').classList.toggle('hide',!u);
-  if(refreshTimer){clearInterval(refreshTimer);refreshTimer=null}
-  if(u){refresh();refreshTimer=setInterval(refresh,15000)}
-});
-</script>
-</body></html>
+$('loginform').onsubmit=async e=>{e.preventDefault();put('loginmsg','Accesso…');try{await signInWithEmailAndPassword(auth,$('email').value,$('password').value);$('password').value='';put('loginmsg','')}catch(e){put('loginmsg','Accesso non riuscito. Verifica configurazione e credenziali.','warn')}};
+$('logout').onclick=()=>signOut(auth);
+document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>send(b.dataset.action));
+onAuthStateChanged(auth,u=>{clearInterval(interval);$('signin').classList.toggle('hide',!!u);$('dashboard').classList.toggle('hide',!u);$('logout').classList.toggle('hide',!u);if(u){refresh();interval=setInterval(refresh,5000)}else{mapGps(null,false);pending=false;pendingId=null;render(null,null,Date.now(),true)}});
+</script></body></html>
